@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>AI Website Builder Pro (Hinglish)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        /* CRITICAL FIX: Mobile Viewport (100dvh) */
+        body { 
+            min-height: 100dvh; 
+            height: 100dvh;
+            display: flex; 
+            flex-direction: column; 
+            overflow: hidden; 
+            margin: 0;
+            background-color: #0b0f1a;
+            color: #e2e8f0;
+        }
+        
+        #editor-container { flex: 1; overflow: hidden; position: relative; }
+        
+        .sidebar { background: #0f172a; border-right: 1px solid #1e293b; }
+        
+        /* Anti-Crush Footer Fix */
+        footer { flex-shrink: 0; background: #0f172a; border-top: 1px solid #1e293b; }
+
+        .hidden-modal { display: none !important; }
+
+        /* Custom scrollbar for clean UI */
+        ::-webkit-scrollbar { width: 4px; }
+        ::-webkit-scrollbar-thumb { background: #334155; border-radius: 10px; }
+    </style>
+</head>
+<body>
+
+    <div class="flex h-full w-full overflow-hidden">
+        <aside class="sidebar w-64 hidden md:flex flex-col flex-shrink-0" id="sidebar">
+            <div class="p-4">
+                <button onclick="newProject()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-4 rounded-xl flex items-center justify-center gap-2 transition-all active:scale-95">
+                    <i class="fas fa-plus"></i> New Project
+                </button>
+            </div>
+            
+            <div class="flex-1 overflow-y-auto px-2 space-y-1" id="project-list">
+                </div>
+
+            <div class="p-4 border-t border-slate-800">
+                <button onclick="toggleModal('settings-modal')" class="flex items-center gap-3 text-slate-400 hover:text-white transition w-full p-2">
+                    <i class="fas fa-cog"></i>
+                    <span class="font-medium">Settings</span>
+                </button>
+            </div>
+        </aside>
+
+        <main class="flex-1 flex flex-col min-w-0">
+            <header class="h-14 border-b border-slate-800 flex items-center justify-between px-4 bg-slate-900/50">
+                <div class="flex gap-1.5">
+                    <div class="w-3 h-3 rounded-full bg-red-500"></div>
+                    <div class="w-3 h-3 rounded-full bg-yellow-500"></div>
+                    <div class="w-3 h-3 rounded-full bg-green-500"></div>
+                </div>
+
+                <div class="flex bg-slate-800 p-1 rounded-lg">
+                    <button id="btn-preview" onclick="showView('preview')" class="px-4 py-1 rounded-md text-xs font-bold transition bg-blue-600 text-white">PREVIEW</button>
+                    <button id="btn-code" onclick="showView('code')" class="px-4 py-1 rounded-md text-xs font-bold transition text-slate-400">CODE</button>
+                </div>
+
+                <button onclick="downloadFile()" class="text-slate-400 hover:text-blue-500 transition p-2">
+                    <i class="fas fa-cloud-download-alt text-lg"></i>
+                </button>
+            </header>
+
+            <div id="editor-container">
+                <iframe id="output-frame" class="w-full h-full bg-white"></iframe>
+                <textarea id="code-view" class="hidden w-full h-full bg-slate-950 text-blue-400 p-4 font-mono text-sm outline-none resize-none" readonly></textarea>
+            </div>
+
+            <footer class="p-3 md:p-4">
+                <div class="max-w-4xl mx-auto flex gap-2 items-end">
+                    <textarea id="prompt-input" rows="1" 
+                        placeholder="E.g. Modern Ludo Game with AI Bot..." 
+                        class="flex-1 bg-slate-800 text-white border border-slate-700 rounded-xl px-4 py-3 focus:border-blue-500 outline-none resize-none max-h-32"></textarea>
+                    <button id="send-btn" onclick="askAI()" class="bg-blue-600 text-white w-12 h-12 rounded-xl flex items-center justify-center hover:bg-blue-700 transition-all flex-shrink-0 active:scale-90">
+                        <i class="fas fa-paper-plane"></i>
+                    </button>
+                </div>
+            </footer>
+        </main>
+    </div>
+
+    <div id="settings-modal" class="hidden-modal fixed inset-0 bg-black/90 flex items-center justify-center z-[100] p-4">
+        <div class="bg-slate-900 border border-slate-800 w-full max-w-md rounded-2xl p-6 shadow-2xl">
+            <h2 class="text-xl font-bold text-white mb-5 flex items-center gap-2">
+                <i class="fas fa-sliders-h text-blue-500"></i> Settings
+            </h2>
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-xs font-bold text-slate-500 uppercase mb-1">API Endpoint</label>
+                    <input type="text" id="api-url" class="w-full bg-slate-800 border border-slate-700 rounded-lg p-3 text-white text-sm focus:border-blue-500 outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-500 uppercase mb-1">OpenRouter Key</label>
+                    <input type="password" id="api-key" placeholder="sk-or-..." class="w-full bg-slate-800 border border-slate-700 rounded-lg p-3 text-white text-sm focus:border-blue-500 outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-500 uppercase mb-1">AI Model ID</label>
+                    <input type="text" id="model-id" class="w-full bg-slate-800 border border-slate-700 rounded-lg p-3 text-white text-sm focus:border-blue-500 outline-none">
+                </div>
+            </div>
+            <div class="mt-8 flex gap-3">
+                <button onclick="saveConfig()" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-xl transition">Save Setup</button>
+                <button onclick="toggleModal('settings-modal')" class="px-5 py-3 text-slate-400 font-medium">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // CONFIGURATION
+        const SYSTEM_PROMPT = "You are a senior web developer. Output ONLY raw HTML/CSS/JS code. No explanations, no markdown code blocks (```). The code must be a single-file index.html. Include Tailwind CSS via CDN if needed. Ensure the design is modern and responsive.";
+        
+        let appState = {
+            html: '<html><body style="background:#0b0f1a;color:white;display:flex;justify-content:center;align-items:center;height:100vh;font-family:sans-serif"><div><h1 style="font-size:2rem;text-align:center">AI Website Builder</h1><p style="color:#64748b">Enter a prompt to start building...</p></div></body></html>',
+            projects: JSON.parse(localStorage.getItem('builder_projects') || '[]'),
+            config: JSON.parse(localStorage.getItem('builder_config')) || {
+                url: "[https://openrouter.ai/api/v1/chat/completions](https://openrouter.ai/api/v1/chat/completions)",
+                key: "",
+                model: "deepseek/deepseek-r1:free"
+            }
+        };
+
+        // INIT
+        window.onload = () => {
+            document.getElementById('api-url').value = appState.config.url;
+            document.getElementById('api-key').value = appState.config.key;
+            document.getElementById('model-id').value = appState.config.model;
+            refreshPreview();
+            renderProjects();
+        };
+
+        function toggleModal(id) {
+            document.getElementById(id).classList.toggle('hidden-modal');
+        }
+
+        function saveConfig() {
+            appState.config = {
+                url: document.getElementById('api-url').value,
+                key: document.getElementById('api-key').value,
+                model: document.getElementById('model-id').value
+            };
+            localStorage.setItem('builder_config', JSON.stringify(appState.config));
+            toggleModal('settings-modal');
+            alert("Settings Saved!");
+        }
+
+        function showView(view) {
+            const frame = document.getElementById('output-frame');
+            const code = document.getElementById('code-view');
+            const btnP = document.getElementById('btn-preview');
+            const btnC = document.getElementById('btn-code');
+
+            if(view === 'preview') {
+                frame.classList.remove('hidden');
+                code.classList.add('hidden');
+                btnP.className = "px-4 py-1 rounded-md text-xs font-bold transition bg-blue-600 text-white";
+                btnC.className = "px-4 py-1 rounded-md text-xs font-bold transition text-slate-400";
+                refreshPreview();
+            } else {
+                frame.classList.add('hidden');
+                code.classList.remove('hidden');
+                btnC.className = "px-4 py-1 rounded-md text-xs font-bold transition bg-blue-600 text-white";
+                btnP.className = "px-4 py-1 rounded-md text-xs font-bold transition text-slate-400";
+                code.value = appState.html;
+            }
+        }
+
+        function refreshPreview() {
+            const iframe = document.getElementById('output-frame');
+            iframe.srcdoc = appState.html;
+        }
+
+        // CORE AI LOGIC
+        async function askAI() {
+            const input = document.getElementById('prompt-input');
+            const btn = document.getElementById('send-btn');
+            const prompt = input.value.trim();
+
+            if(!prompt) return;
+            if(!appState.config.key) {
+                alert("Bhai, Settings mein jaakar OpenRouter API Key daalo pehle!");
+                toggleModal('settings-modal');
+                return;
+            }
+
+            try {
+                btn.innerHTML = '<i class="fas fa-circle-notch fa-spin"></i>';
+                btn.disabled = true;
+
+                // CRITICAL FIX: Anti-Crash Fetch Logic
+                const response = await fetch(appState.config.url, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${appState.config.key}`,
+                        'HTTP-Referer': '[https://ai-builder.local](https://ai-builder.local)'
+                    },
+                    body: JSON.stringify({
+                        model: appState.config.model,
+                        messages: [
+                            { role: "system", content: SYSTEM_PROMPT },
+                            { role: "user", content: prompt }
+                        ]
+                    })
+                });
+
+                const text = await response.text();
+
+                if(!response.ok) {
+                    alert("API Error: " + text);
+                    return;
+                }
+
+                const json = JSON.parse(text);
+                let generatedCode = json.choices[0].message.content;
+
+                // Cleanup code (remove markdown if any)
+                generatedCode = generatedCode.replace(/```html/g, "").replace(/```/g, "").trim();
+
+                appState.html = generatedCode;
+                saveToHistory(prompt, generatedCode);
+                showView('preview');
+                input.value = '';
+                input.style.height = 'auto';
+
+            } catch (err) {
+                alert("Crash Hogaya! Error: " + err.message);
+            } finally {
+                btn.innerHTML = '<i class="fas fa-paper-plane"></i>';
+                btn.disabled = false;
+            }
+        }
+
+        // HISTORY MANAGEMENT
+        function saveToHistory(name, code) {
+            const project = { id: Date.now(), name: name.substring(0, 25) + '...', code: code };
+            appState.projects.unshift(project);
+            localStorage.setItem('builder_projects', JSON.stringify(appState.projects));
+            renderProjects();
+        }
+
+        function renderProjects() {
+            const container = document.getElementById('project-list');
+            container.innerHTML = appState.projects.map(p => `
+                <div onclick="loadProject(${p.id})" class="group flex items-center justify-between p-3 rounded-lg hover:bg-slate-800 cursor-pointer transition">
+                    <span class="text-sm text-slate-400 group-hover:text-white truncate pr-2">${p.name}</span>
+                    <i class="fas fa-chevron-right text-[10px] text-slate-600"></i>
+                </div>
+            `).join('');
+        }
+
+        function loadProject(id) {
+            const p = appState.projects.find(x => x.id === id);
+            if(p) {
+                appState.html = p.code;
+                showView('preview');
+            }
+        }
+
+        function newProject() {
+            if(confirm("New project start karein? Current progress save kar lena!")) {
+                appState.html = '<html><body style="background:#0b0f1a;color:white;display:flex;justify-content:center;align-items:center;height:100vh"><h1>New Canvas Ready</h1></body></html>';
+                refreshPreview();
+            }
+        }
+
+        function downloadFile() {
+            const blob = new Blob([appState.html], { type: 'text/html' });
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(blob);
+            link.download = 'ai-app-index.html';
+            link.click();
+        }
+
+        // Textarea Auto-resize
+        const tx = document.getElementById('prompt-input');
+        tx.addEventListener('input', function() {
+            this.style.height = 'auto';
+            this.style.height = (this.scrollHeight) + 'px';
+        });
+    </script>
+</body>
+</html>
